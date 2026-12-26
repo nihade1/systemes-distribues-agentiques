@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    config:
+      enabled: false
+    gateway:
+      server:
+        webflux:
+          # Étape 6 — routage dynamique : toute instance enregistrée dans Eureka est joignable via
+          #   http://localhost:8888/<nom-du-service>/...   (ex. /customer-service/api/customers)
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          # Routes explicites, résolues par l'annuaire (lb://) : chemins « courts » pour le client Angular
+          routes:
+            - id: customers
+              uri: lb://customer-service
+              predicates:
+                - Path=/api/customers/**
+            - id: products
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/products/**
+            - id: bills
+              uri: lb://billing-service
+              predicates:
+                - Path=/bills/**
+          # Le client Angular (http://localhost:4200) appelle la passerelle depuis un autre domaine
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "http://localhost:4200"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+
+server:
+  port: 8888
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true

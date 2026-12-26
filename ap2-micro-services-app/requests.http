@@ -1,0 +1,55 @@
+### Scénario de test — toutes les requêtes passent par la passerelle (port 8888)
+@gateway = http://localhost:8888
+
+### 1. Annuaire Eureka : services enregistrés
+GET http://localhost:8761/eureka/apps
+Accept: application/json
+
+### 2. Service de configuration : configuration de customer-service (profils default et dev)
+GET http://localhost:9999/customer-service/default
+###
+GET http://localhost:9999/customer-service/dev
+
+### 3. Paramètres reçus par customer-service
+GET http://localhost:8081/testConfig1
+###
+GET http://localhost:8081/testConfig2
+
+### 4. Rechargement à chaud après modification de config-repo
+POST http://localhost:8081/actuator/refresh
+
+### 5. Routes explicites de la passerelle
+GET {{gateway}}/api/customers
+###
+GET {{gateway}}/api/products
+
+### 6. Routage dynamique : /<nom-du-service>/...
+GET {{gateway}}/customer-service/api/customers?projection=email
+###
+GET {{gateway}}/inventory-service/api/products/search/findByQuantityGreaterThan?quantity=0
+
+### 7. Facturation : facture complète (client et produits via OpenFeign)
+GET {{gateway}}/bills/1
+###
+GET {{gateway}}/bills?customerId=2
+
+### 8. Outils MCP découverts par l'agent
+GET {{gateway}}/agent-service/mcp-tools
+
+### 9. Appel direct d'un outil MCP (sans modèle de langage)
+POST {{gateway}}/agent-service/mcp-tools/listBillsOfCustomer
+Content-Type: application/json
+
+{ "customerId": 1 }
+
+### 10. Chatbot (nécessite OPENAI_API_KEY)
+POST {{gateway}}/agent-service/chat
+Content-Type: application/json
+
+{ "conversationId": "demo", "message": "Quels produits sont en stock et combien coûtent-ils ?" }
+
+### 11. Suite de la conversation (l'agent garde le contexte)
+POST {{gateway}}/agent-service/chat
+Content-Type: application/json
+
+{ "conversationId": "demo", "message": "Et quel est le total des factures de Salma ?" }

@@ -1,0 +1,29 @@
+# Étape 4 — configuration STATIQUE du routage (sans annuaire) :
+#   mvn spring-boot:run -Dspring-boot.run.profiles=static
+# Les adresses des services sont figées dans la configuration.
+spring:
+  cloud:
+    discovery:
+      enabled: false
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          routes:
+            - id: customers
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/customers/**
+            - id: products
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/products/**
+            - id: bills
+              uri: http://localhost:8083
+              predicates:
+                - Path=/bills/**
+eureka:
+  client:
+    enabled: false
