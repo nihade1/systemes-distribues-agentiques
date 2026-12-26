@@ -1,0 +1,50 @@
+# Infrastructure du TP : docker compose up -d
+services:
+  postgres:
+    image: postgres:16
+    container_name: escqrs-postgres
+    environment:
+      POSTGRES_DB: accounts_db
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5432:5432"
+    volumes:
+      - accounts_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d accounts_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: escqrs-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@enset.ma
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8088:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+
+  axonserver:
+    image: axoniq/axonserver:2025.2.15
+    container_name: escqrs-axonserver
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "TRUE"
+      AXONIQ_AXONSERVER_DEVMODE_ENABLED: "TRUE"
+    ports:
+      - "8024:8024"   # console web
+      - "8124:8124"   # gRPC (applications)
+    volumes:
+      - axonserver_data:/axonserver/data
+      - axonserver_events:/axonserver/events
+
+volumes:
+  accounts_data:
+  pgadmin_data:
+  axonserver_data:
+  axonserver_events:

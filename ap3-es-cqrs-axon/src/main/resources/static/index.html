@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comptes bancaires — Event Sourcing / CQRS</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2563eb; --ok: #16a34a; --ko: #dc2626; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 1100px; padding: 1.5rem; line-height: 1.45; }
+  h1 { font-size: 1.35rem; margin: 0 0 .25rem; } h2 { font-size: 1rem; margin: 0 0 .6rem; }
+  p.sub { margin: 0 0 1.25rem; opacity: .7; }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  section { border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; margin-bottom: .6rem; }
+  label { display: grid; gap: .15rem; font-size: .8rem; }
+  input, select, button { font: inherit; padding: .35rem .55rem; border-radius: 6px; border: 1px solid var(--line); }
+  input[type=number] { width: 7.5rem; } input.cur { width: 4.5rem; }
+  button { background: var(--accent); color: #fff; border-color: transparent; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.selectable { cursor: pointer; } tr.selected { outline: 2px solid var(--accent); }
+  .CREDIT { color: var(--ok); } .DEBIT { color: var(--ko); }
+  #message { min-height: 1.4rem; font-size: .88rem; } #message.error { color: var(--ko); }
+  code { font-size: .8rem; }
+  .live { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: #999; margin-right: .35rem; }
+  .live.on { background: var(--ok); }
+</style>
+</head>
+<body>
+<h1>Gestion de comptes bancaires</h1>
+<p class="sub">Event Sourcing + CQRS avec Axon — les écritures passent par <code>/commands</code>, les lectures par <code>/query</code>.</p>
+<div id="message"></div>
+
+<div class="grid">
+  <section>
+    <h2>Comptes (côté lecture)</h2>
+    <form id="addForm">
+      <label>Solde initial <input type="number" name="initialBalance" value="1000" step="any" required></label>
+      <label>Devise <input class="cur" name="currency" value="MAD" required></label>
+      <button>Créer un compte</button>
+    </form>
+    <table>
+      <thead><tr><th>Identifiant</th><th>Statut</th><th>Solde</th></tr></thead>
+      <tbody id="accounts"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Compte sélectionné : <code id="selectedId">aucun</code></h2>
+    <form id="opForm">
+      <label>Montant <input type="number" name="amount" value="100" step="any" required></label>
+      <button name="kind" value="credit">Créditer</button>
+      <button name="kind" value="debit">Débiter</button>
+    </form>
+    <form id="statusForm">
+      <label>Statut
+        <select name="status">
+          <option>ACTIVATED</option><option>SUSPENDED</option><option>BLOCKED</option>
+        </select>
+      </label>
+      <button>Changer le statut</button>
+    </form>
+    <h2><span class="live" id="liveDot"></span>Opérations en temps réel (SSE)</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Type</th><th>Montant</th></tr></thead>
+      <tbody id="operations"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Event Store du compte</h2>
+    <table>
+      <thead><tr><th>#</th><th>Événement</th><th>Données</th></tr></thead>
+      <tbody id="events"></tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selected = null, stream = null;
+
+function say(text, isError) { $('message').textContent = text; $('message').className = isError ? 'error' : ''; }
+
+async function call(method, url, body) {
+  const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const text = await response.text();
+  if (!response.ok) {
+    let error = text;
+    try { error = JSON.parse(text).error || text; } catch (ignored) {}
+    throw new Error(error || ('Erreur HTTP ' + response.status));
+  }
+  return text;
+}
+
+function row(cells, classes) {
+  const tr = document.createElement('tr');
+  cells.forEach((value, i) => {
+    const td = document.createElement('td');
+    td.textContent = value;
+    if (classes && classes[i]) td.className = classes[i];
+    tr.appendChild(td);
+  });
+  return tr;
+}
+
+async function refreshAccounts() {
+  const accounts = JSON.parse(await call('GET', '/query/accounts/all'));
+  $('accounts').replaceChildren(...accounts.map(account => {
+    const tr = row([account.id, account.status, account.balance.toFixed(2) + ' ' + account.currency], [null, null, 'num']);
+    tr.className = 'selectable' + (account.id === selected ? ' selected' : '');
+    tr.onclick = () => select(account.id);
+    return tr;
+  }));
+}
+
+async function refreshEvents() {
+  if (!selected) return;
+  const events = JSON.parse(await call('GET', '/commands/accounts/events/' + selected));
+  $('events').replaceChildren(...events.map(e => row([e.sequenceNumber, e.type, JSON.stringify(e.payload)])));
+}
+
+function select(id) {
+  selected = id;
+  $('selectedId').textContent = id;
+  $('operations').replaceChildren();
+  if (stream) stream.close();
+  stream = new EventSource('/query/accounts/watch/' + id);
+  stream.onopen = () => $('liveDot').classList.add('on');
+  stream.onerror = () => $('liveDot').classList.remove('on');
+  stream.onmessage = message => {
+    const op = JSON.parse(message.data);
+    $('operations').prepend(row([new Date(op.date).toLocaleTimeString(), op.type, op.amount.toFixed(2) + ' ' + op.currency], [null, op.type, 'num ' + op.type]));
+    refreshAccounts(); refreshEvents();
+  };
+  refreshAccounts(); refreshEvents();
+}
+
+// La projection est asynchrone (cohérence à terme) : on relit le modèle de lecture après un court délai.
+function refreshSoon() { setTimeout(() => { refreshAccounts(); refreshEvents(); }, 400); }
+
+$('addForm').onsubmit = async event => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  try {
+    const id = await call('POST', '/commands/accounts/add', { initialBalance: Number(data.get('initialBalance')), currency: data.get('currency') });
+    say('Compte créé : ' + id);
+    setTimeout(() => select(id), 400);
+  } catch (e) { say(e.message, true); }
+};
+
+$('opForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!selected) return say('Sélectionnez un compte.', true);
+  const kind = event.submitter.value, amount = Number(new FormData(event.target).get('amount'));
+  try {
+    await call('POST', '/commands/accounts/' + kind, { accountId: selected, amount });
+    say((kind === 'credit' ? 'Crédit' : 'Débit') + ' de ' + amount + ' accepté.');
+    refreshSoon();
+  } catch (e) { say(e.message, true); }
+};
+
+$('statusForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!selected) return say('Sélectionnez un compte.', true);
+  const status = new FormData(event.target).get('status');
+  try {
+    await call('PUT', '/commands/accounts/updateStatus', { accountId: selected, status });
+    say('Statut changé : ' + status);
+    refreshSoon();
+  } catch (e) { say(e.message, true); }
+};
+
+refreshAccounts().catch(e => say(e.message, true));
+</script>
+</body>
+</html>

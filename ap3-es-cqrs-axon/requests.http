@@ -1,0 +1,60 @@
+### Scénario de test (IntelliJ HTTP Client / VS Code REST Client) — équivalent Postman / Swagger UI
+@host = http://localhost:8082
+
+### 1. Créer un compte (retourne son identifiant)
+# @name add
+POST {{host}}/commands/accounts/add
+Content-Type: application/json
+
+{ "initialBalance": 1000, "currency": "MAD" }
+
+> {% client.global.set("accountId", response.body); %}
+
+### 2. Créditer
+POST {{host}}/commands/accounts/credit
+Content-Type: application/json
+
+{ "accountId": "{{accountId}}", "amount": 500, "currency": "MAD" }
+
+### 3. Débiter
+POST {{host}}/commands/accounts/debit
+Content-Type: application/json
+
+{ "accountId": "{{accountId}}", "amount": 200, "currency": "MAD" }
+
+### 4. Débit refusé : solde insuffisant (400)
+POST {{host}}/commands/accounts/debit
+Content-Type: application/json
+
+{ "accountId": "{{accountId}}", "amount": 99999 }
+
+### 5. Changer le statut
+PUT {{host}}/commands/accounts/updateStatus
+Content-Type: application/json
+
+{ "accountId": "{{accountId}}", "status": "SUSPENDED" }
+
+### 6. Opération refusée : compte non activé (400)
+POST {{host}}/commands/accounts/credit
+Content-Type: application/json
+
+{ "accountId": "{{accountId}}", "amount": 10 }
+
+### 7. Compte inexistant (404)
+POST {{host}}/commands/accounts/credit
+Content-Type: application/json
+
+{ "accountId": "inconnu", "amount": 10 }
+
+### 8. Event Store : historique complet du compte
+GET {{host}}/commands/accounts/events/{{accountId}}
+
+### 9. Côté lecture : tous les comptes
+GET {{host}}/query/accounts/all
+
+### 10. Côté lecture : relevé du compte
+GET {{host}}/query/accounts/statement/{{accountId}}
+
+### 11. Temps réel (SSE) : laisser ouvert puis relancer les requêtes 2 et 3
+GET {{host}}/query/accounts/watch/{{accountId}}
+Accept: text/event-stream
