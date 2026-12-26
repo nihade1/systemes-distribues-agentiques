@@ -186,8 +186,3 @@ mvn test        # aucun conteneur requis (profil local)
 | `AccountAggregateTest` (11) | Règles métier de l'agrégat, au format *given events / when command / expect events* |
 | `EsCqrsFlowTest` (8) | Parcours complet via HTTP : commandes, Event Store, projection, relevé, 400/404, requête d'abonnement, flux SSE |
 | `MessageSerializationTest` (18) | Aller-retour JSON de chaque commande, événement, requête et réponse |
-
-## Captures d'écran
-
-> À compléter avec vos propres captures : Swagger UI, page de démonstration, console Axon Server
-> (onglets *Overview* et *Search*), tables `account` et `account_operation` dans pgAdmin.

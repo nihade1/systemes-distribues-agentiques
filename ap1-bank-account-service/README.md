@@ -148,7 +148,3 @@ mvn test
 | `BankAccountRepositoryTest` | Enregistrement/lecture, `findByType`, `findByCustomerId` |
 | `AccountRestApiTest` | CRUD REST complet, 404, projection et recherche Spring Data REST, documentation OpenAPI |
 | `BankAccountGraphQLTest` | Mutations, requêtes, erreur NOT_FOUND, navigation client ⇄ comptes |
-
-## Captures d'écran
-
-> À compléter avec vos propres captures : Postman, Swagger UI, Spring Data REST, GraphiQL, console H2.

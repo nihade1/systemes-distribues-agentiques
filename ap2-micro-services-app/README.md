@@ -168,7 +168,7 @@ POST :8084/mcp-tools/getBillById          {"id":999}       → null
 Vérifié dans le navigateur avec les services démarrés : pages Clients, Produits (prix au format français,
 badge « Rupture » pour P-004), Factures (détail des lignes) et Assistant IA.
 
-### Chatbot, Telegram et Discord — à faire avec vos clés
+### Chatbot, Telegram et Discord — non exécutés (clé requise)
 
 Ces trois points nécessitent une clé `OPENAI_API_KEY` et les jetons des bots : ils n'ont **pas** pu être
 exécutés lors de la réalisation. Sans clé, `POST /chat` répond `503` avec un message explicite.
@@ -202,8 +202,3 @@ mvn test        # depuis la racine ; aucun autre service requis
 | `inventory-service` | 3 | API `/api/products`, 404, outil « en stock » |
 | `billing-service` | 5 | Génération des factures, enrichissement et total avec clients Feign simulés, API `/bills`, outils MCP |
 | `agent-service` | 6 | Découpage des réponses longues pour Telegram (4096) et Discord (2000) |
-
-## Captures d'écran
-
-> À compléter avec vos propres captures : tableau de bord Eureka, Postman (routes de la passerelle,
-> facture complète), `/mcp-tools`, client Angular, conversations Telegram et Discord.

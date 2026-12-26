@@ -164,7 +164,7 @@ Vérifié dans le navigateur avec les services démarrés : liste des comptes, d
 débit depuis l'interface (solde 9 150,00 → 9 050,00 MAD), ajout et recherche de clients.
 Avec customer-service arrêté, la page Comptes affiche le bandeau de mode dégradé et les titulaires « Indisponible ».
 
-### Chatbot, Telegram et Discord — à faire avec vos clés
+### Chatbot, Telegram et Discord — non exécutés (clé requise)
 
 Ces points nécessitent une clé `OPENAI_API_KEY` et les jetons des bots : ils n'ont **pas** pu être exécutés
 lors de la réalisation. Sans clé, `/chat` répond `503` avec un message explicite. Questions à essayer :
@@ -196,8 +196,3 @@ mvn test        # depuis la racine ; aucun autre service requis
 | `customer-service` | 5 | CRUD, recherche, validation, corps des erreurs, outils MCP |
 | `ebank-service` | 15 | Ouverture de compte, crédit, débit, virement (échecs sans effet), enrichissement, API REST, réponses de repli |
 | `agent-service` | 6 | Découpage des réponses longues pour Telegram (4096) et Discord (2000) |
-
-## Captures d'écran
-
-> À compléter avec vos propres captures : tableau de bord Eureka, Swagger UI des deux services, Postman,
-> `/circuit-breakers` avant et après la panne, `/mcp-tools`, client Angular, conversations Telegram et Discord.
