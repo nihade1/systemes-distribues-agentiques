@@ -1,0 +1,78 @@
+### Scénario de test — toutes les requêtes passent par la passerelle (port 8888)
+@gateway = http://localhost:8888
+
+### 1. Clients
+GET {{gateway}}/customers
+###
+GET {{gateway}}/customers?keyword=alami
+
+### 2. Créer un client
+POST {{gateway}}/customers
+Content-Type: application/json
+
+{ "firstName": "Omar", "lastName": "Bennani", "email": "omar.bennani@example.ma" }
+
+### 3. Comptes (chaque compte porte son titulaire, récupéré via OpenFeign)
+# @name accounts
+GET {{gateway}}/accounts
+
+> {% client.global.set("a1", response.body[0].id); client.global.set("a2", response.body[1].id); %}
+
+### 4. Comptes d'un client
+GET {{gateway}}/accounts?customerId=2
+
+### 5. Ouvrir un compte
+POST {{gateway}}/accounts
+Content-Type: application/json
+
+{ "customerId": 3, "initialBalance": 750, "currency": "EUR", "type": "SAVING_ACCOUNT" }
+
+### 6. Créditer / débiter
+POST {{gateway}}/accounts/{{a1}}/credit
+Content-Type: application/json
+
+{ "amount": 500, "description": "Salaire" }
+###
+POST {{gateway}}/accounts/{{a1}}/debit
+Content-Type: application/json
+
+{ "amount": 1200 }
+
+### 7. Débit refusé : solde insuffisant (400)
+POST {{gateway}}/accounts/{{a1}}/debit
+Content-Type: application/json
+
+{ "amount": 9999999 }
+
+### 8. Virement
+POST {{gateway}}/accounts/transfer
+Content-Type: application/json
+
+{ "sourceAccountId": "{{a1}}", "destinationAccountId": "{{a2}}", "amount": 300 }
+
+### 9. Historique des opérations
+GET {{gateway}}/accounts/{{a1}}/operations
+
+### 10. État du disjoncteur Resilience4J (arrêter customer-service, rappeler 6 fois la requête 3, puis celle-ci)
+GET http://localhost:8082/circuit-breakers
+
+### 11. Outils MCP découverts par l'agent (client MCP de test)
+GET {{gateway}}/agent-service/mcp-tools
+
+### 12. Appel direct d'un outil MCP, sans modèle de langage
+POST {{gateway}}/agent-service/mcp-tools/listAccountsOfCustomer
+Content-Type: application/json
+
+{ "customerId": 2 }
+
+### 13. Chatbot (nécessite OPENAI_API_KEY)
+POST {{gateway}}/agent-service/chat
+Content-Type: application/json
+
+{ "conversationId": "demo", "message": "Quels sont les comptes de Youssef Alami et leurs soldes ?" }
+
+### 14. Suite de la conversation (l'agent garde le contexte)
+POST {{gateway}}/agent-service/chat
+Content-Type: application/json
+
+{ "conversationId": "demo", "message": "Vire 1000 MAD de son compte courant vers son compte épargne." }

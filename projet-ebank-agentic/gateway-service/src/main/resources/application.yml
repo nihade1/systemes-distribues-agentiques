@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Routage dynamique : http://localhost:8888/<nom-du-service>/...
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          # Routes explicites résolues par l'annuaire (lb://)
+          routes:
+            - id: customers
+              uri: lb://customer-service
+              predicates:
+                - Path=/customers/**
+            - id: accounts
+              uri: lb://ebank-service
+              predicates:
+                - Path=/accounts/**
+          # Client Angular (http://localhost:4200)
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "http://localhost:4200"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+
+server:
+  port: 8888
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
