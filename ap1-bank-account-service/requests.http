@@ -1,0 +1,44 @@
+### Tests de l'API (IntelliJ HTTP Client / VS Code REST Client) — équivalent des tests Postman
+@host = http://localhost:8081
+
+### 1. Lister les comptes (API REST)
+GET {{host}}/api/bankAccounts
+
+### 2. Créer un compte
+POST {{host}}/api/bankAccounts
+Content-Type: application/json
+
+{ "balance": 2500, "currency": "MAD", "type": "SAVING_ACCOUNT" }
+
+### 3. Consulter un compte (remplacer ID par un id retourné ci-dessus)
+GET {{host}}/api/bankAccounts/ID
+
+### 4. Modifier un compte (mise à jour partielle)
+PUT {{host}}/api/bankAccounts/ID
+Content-Type: application/json
+
+{ "balance": 9000 }
+
+### 5. Supprimer un compte
+DELETE {{host}}/api/bankAccounts/ID
+
+### 6. Spring Data REST — pagination + projection p1
+GET {{host}}/bankAccounts?projection=p1&page=0&size=5
+
+### 7. Spring Data REST — recherche par type
+GET {{host}}/bankAccounts/search/byType?t=CURRENT_ACCOUNT
+
+### 8. Documentation OpenAPI (Swagger UI : {{host}}/swagger-ui.html)
+GET {{host}}/v3/api-docs
+
+### 9. GraphQL — clients et leurs comptes (GraphiQL : {{host}}/graphiql)
+POST {{host}}/graphql
+Content-Type: application/json
+
+{ "query": "{ customers { id name bankAccounts { id balance type } } }" }
+
+### 10. GraphQL — ajouter un compte
+POST {{host}}/graphql
+Content-Type: application/json
+
+{ "query": "mutation { addAccount(bankAccount: {balance: 999, currency: \"EUR\", type: CURRENT_ACCOUNT}) { id createdAt balance currency type } }" }
