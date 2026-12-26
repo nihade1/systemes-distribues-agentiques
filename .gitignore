@@ -1,0 +1,14 @@
+# Build
+target/
+dist/
+.angular/
+node_modules/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Secrets : les clés et jetons ne sont jamais versionnés
+.env
+*.env
